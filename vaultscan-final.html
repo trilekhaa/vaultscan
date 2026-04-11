@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-strength="idle" data-breach="none">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VaultScan — Password Strength Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet"/>
+
+  <style>
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════ */
+:root {
+  --teal:   #00f5d4; --tealm:  #00c4ab; --teald: #005f52;
+  --tealb:  rgba(0,245,212,.14);
+  --tealbd: rgba(0,245,212,.09);
+  --tealbh: rgba(0,245,212,.36);
+  --amb:    #ffd166; --ambm:   #f5a623;
+  --ambd:   rgba(255,209,102,.18);
+  --weak:   #ff4757; --med:    #ffd166; --strong: #00f5d4;
+  --breach-red: #ff2d55; --breach-dark: #3d0010;
+  --breach-border: rgba(255,45,85,.35);
+  --breach-glow:  rgba(255,45,85,.22);
+  --tw:#eef6ff; --tm:#b0c8e0; --ts:#3a5570; --tg:#141f2c;
+  --bg0:#02070e; --bg1:#050c18; --bg2:#070e1a;
+  --bg3:#090f1c; --bgi:#040a14;
+  --card-bg: rgba(7,14,26,.84);
+  --card-border: rgba(0,245,212,.09);
+  --nav-bg:  rgba(7,14,26,.80);
+  --fhud:'Orbitron',monospace; --fbody:'DM Sans',sans-serif;
+  --r1:8px;--r2:14px;--r3:20px;--r4:28px;
+  --rc:565.49;
+  --ez:cubic-bezier(.4,0,.2,1);
+  --espring:cubic-bezier(.34,1.56,.64,1);
+  --float-opacity:.085;
+  --shield-opacity:.038;
+  --scan-opacity:.032;
+  --grid-opacity:.024;
+}
+:root[data-theme="light"] {
+  --teal:#0099a8;--tealm:#007a8a;--teald:#004f5a;
+  --tealb:rgba(0,153,168,.14);--tealbd:rgba(0,153,168,.15);--tealbh:rgba(0,153,168,.36);
+  --amb:#c47a00;--ambm:#b06c00;--ambd:rgba(196,122,0,.22);
+  --weak:#d93444;--med:#b87700;--strong:#007a8a;
+  --breach-red:#c0002a;--breach-dark:#ffeef2;
+  --breach-border:rgba(192,0,42,.28);--breach-glow:rgba(192,0,42,.12);
+  --tw:#0a1929;--tm:#1e3a52;--ts:#5a7a96;--tg:#c8d8e8;
+  --bg0:#f0f6ff;--bg1:#e8f0fa;--bg2:#fff;--bg3:#f4f8ff;--bgi:#eaf2ff;
+  --card-bg:rgba(255,255,255,.90);
+  --card-border:rgba(0,153,168,.18);
+  --nav-bg:rgba(240,246,255,.92);
+  --float-opacity:.06;--shield-opacity:.03;--scan-opacity:.025;--grid-opacity:.04;
+}
+
+/* ═══════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{font-family:var(--fbody);background:var(--bg0);color:var(--tm);min-height:100vh;overflow-x:hidden;transition:background .4s,color .4s}
+button{cursor:pointer;font-family:inherit;border:none;background:none}
+ul{list-style:none}
+input{font-family:inherit}
+
+/* ═══════════════════════════════════════════════
+   BACKGROUND SYSTEM
+═══════════════════════════════════════════════ */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+
+/* ── Gradients ── */
+.bg-gd{position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 70% 60% at 4% 0%,rgba(0,245,212,.07) 0%,transparent 52%),
+    radial-gradient(ellipse 55% 48% at 96% 100%,rgba(255,209,102,.055) 0%,transparent 48%),
+    radial-gradient(ellipse 90% 80% at 50% 50%,rgba(2,7,14,.97) 0%,transparent 100%),
+    linear-gradient(175deg,#030810 0%,#050d1a 45%,#020709 100%);
+  transition:opacity .4s}
+.bg-gl{position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 70% 60% at 4% 0%,rgba(0,153,168,.08) 0%,transparent 52%),
+    radial-gradient(ellipse 55% 48% at 96% 100%,rgba(196,122,0,.055) 0%,transparent 48%),
+    linear-gradient(175deg,#f0f6ff 0%,#e5eefa 45%,#f2f8ff 100%);
+  opacity:0;transition:opacity .4s}
+[data-theme="light"] .bg-gd{opacity:0}
+[data-theme="light"] .bg-gl{opacity:1}
+
+/* ── Grid ── */
+.bg-grid{position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(0,245,212,var(--grid-opacity)) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,245,212,var(--grid-opacity)) 1px,transparent 1px);
+  background-size:46px 46px}
+
+/* ── Strength glow ── */
+.bg-glow{
+  position:absolute;top:50%;left:50%;
+  width:min(720px,98vw);height:min(720px,98vw);
+  border-radius:50%;
+  transform:translate(-50%,-52%);
+  background:radial-gradient(ellipse at center,var(--cg,rgba(0,245,212,0)) 0%,transparent 68%);
+  filter:blur(55px);opacity:0;
+  transition:opacity 1.3s var(--ez),background 1.3s var(--ez);
+  will-change:opacity,background;pointer-events:none}
+[data-strength="idle"]   .bg-glow{--cg:rgba(0,245,212,0);opacity:0}
+[data-strength="weak"]   .bg-glow{--cg:rgba(255,71,87,.26);opacity:1}
+[data-strength="medium"] .bg-glow{--cg:rgba(255,209,102,.2);opacity:1}
+[data-strength="strong"] .bg-glow{--cg:rgba(0,245,212,.32);opacity:1;animation:glowPulse 3s ease-in-out infinite}
+/* Breach overrides glow to alarming red */
+[data-breach="yes"] .bg-glow{--cg:rgba(255,45,85,.35)!important;opacity:1!important;animation:breachGlowPulse 1.8s ease-in-out infinite!important}
+@keyframes glowPulse{0%,100%{transform:translate(-50%,-52%) scale(1);opacity:.85}50%{transform:translate(-50%,-52%) scale(1.08);opacity:1}}
+@keyframes breachGlowPulse{0%,100%{transform:translate(-50%,-52%) scale(1);opacity:.8}50%{transform:translate(-50%,-52%) scale(1.1);opacity:1}}
+
+/* ── Shield ── */
+.bg-shield-wrap{
+  position:absolute;top:50%;left:50%;
+  width:min(600px,90vw);height:min(600px,90vw);
+  transform:translate(-50%,-52%);
+  display:flex;align-items:center;justify-content:center;pointer-events:none}
+.bg-shield{width:100%;height:100%;opacity:var(--shield-opacity);
+  animation:shieldSpin 95s linear infinite;will-change:transform;transition:opacity .8s,filter .8s}
+@keyframes shieldSpin{to{transform:rotate(360deg)}}
+[data-strength="strong"] .bg-shield{opacity:calc(var(--shield-opacity)*2.8);animation-duration:55s;filter:drop-shadow(0 0 18px rgba(0,245,212,.14))}
+[data-breach="yes"] .bg-shield{opacity:calc(var(--shield-opacity)*2.4)!important;filter:drop-shadow(0 0 22px rgba(255,45,85,.2))!important}
+
+/* ── Scan lines ── */
+.bg-scan{position:absolute;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(0,245,212,calc(var(--scan-opacity)*1)) 20%,rgba(0,245,212,calc(var(--scan-opacity)*2.8)) 50%,rgba(0,245,212,calc(var(--scan-opacity)*1)) 80%,transparent);
+  will-change:transform,opacity}
+.bg-scan-1{animation:scanDown 13s linear infinite;animation-delay:0s}
+.bg-scan-2{animation:scanDown 19s linear infinite;animation-delay:-7s}
+.bg-scan-3{animation:scanDown 25s linear infinite;animation-delay:-13s}
+.bg-scan-4{animation:scanDown 31s linear infinite;animation-delay:-19s}
+@keyframes scanDown{0%{transform:translateY(-4px);opacity:0}4%{opacity:1}92%{opacity:1}100%{transform:translateY(100vh);opacity:0}}
+body.input-focused .bg-scan{filter:brightness(2.2)}
+
+/* ── Floating elements ── */
+.float-wrap{position:absolute;inset:0;pointer-events:none}
+.float-el{position:absolute;color:var(--teal);opacity:var(--float-opacity);will-change:transform,opacity;transition:opacity .8s,filter .8s}
+.float-el svg{display:block}
+@keyframes floatA{0%{transform:translateY(0) rotate(0deg)}33%{transform:translateY(-22px) rotate(5deg)}66%{transform:translateY(-9px) rotate(-4deg)}100%{transform:translateY(0) rotate(0deg)}}
+@keyframes floatB{0%{transform:translateY(0) rotate(0deg)}40%{transform:translateY(-30px) rotate(-6deg)}70%{transform:translateY(-12px) rotate(4deg)}100%{transform:translateY(0) rotate(0deg)}}
+@keyframes floatC{0%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-18px) rotate(7deg)}100%{transform:translateY(0) rotate(0deg)}}
+@keyframes floatD{0%{transform:translateY(0) rotate(0deg) scale(1)}25%{transform:translateY(-14px) rotate(-3deg) scale(1.04)}75%{transform:translateY(-26px) rotate(5deg) scale(.97)}100%{transform:translateY(0) rotate(0deg) scale(1)}}
+@keyframes shimmerBurst{0%{opacity:var(--float-opacity)}50%{opacity:calc(var(--float-opacity)*5)}100%{opacity:var(--float-opacity)}}
+body.input-focused .float-el{animation-name:floatA,shimmerBurst!important;animation-duration:var(--fd,10s),1.8s!important;animation-iteration-count:infinite,3!important}
+[data-strength="strong"] .float-el{opacity:calc(var(--float-opacity)*2.6);filter:drop-shadow(0 0 8px rgba(0,245,212,.3));transition:opacity .8s,filter .8s}
+[data-strength="weak"] .float-el{opacity:calc(var(--float-opacity)*.55)}
+[data-breach="yes"] .float-el{opacity:calc(var(--float-opacity)*2)!important;filter:drop-shadow(0 0 6px rgba(255,45,85,.3))!important;color:var(--breach-red)!important}
+
+/* ── Particles ── */
+.particle-layer{position:absolute;inset:0;pointer-events:none}
+.particle{position:absolute;border-radius:50%;background:var(--teal);will-change:transform,opacity}
+@keyframes particleDrift{0%{transform:translateY(0) scale(1);opacity:0}15%{opacity:var(--pop,.4)}75%{opacity:calc(var(--pop,.4)*.5)}100%{transform:translateY(-80px) scale(.6);opacity:0}}
+
+/* ── Orbs ── */
+.orb{position:absolute;border-radius:50%;filter:blur(95px);pointer-events:none;transition:opacity .8s}
+.orb1{width:520px;height:520px;top:-110px;left:-90px;background:radial-gradient(circle,var(--teal) 0%,transparent 70%);opacity:.09;animation:orbD1 22s ease-in-out infinite alternate;will-change:transform}
+.orb2{width:400px;height:400px;bottom:-70px;right:-70px;background:radial-gradient(circle,var(--amb) 0%,transparent 70%);opacity:.07;animation:orbD2 28s ease-in-out infinite alternate;will-change:transform}
+@keyframes orbD1{from{transform:translate(0,0) scale(1)}to{transform:translate(55px,75px) scale(1.12)}}
+@keyframes orbD2{from{transform:translate(0,0) scale(1)}to{transform:translate(-45px,-60px) scale(1.14)}}
+[data-strength="strong"] .orb1{opacity:.16}
+[data-breach="yes"] .orb1{opacity:.18!important;background:radial-gradient(circle,var(--breach-red) 0%,transparent 70%)!important}
+
+/* ── Focus ring ── */
+.bg-focus-ring{
+  position:absolute;top:50%;left:50%;
+  width:min(740px,98vw);height:min(740px,98vw);
+  border-radius:50%;transform:translate(-50%,-50%);
+  border:1px solid rgba(0,245,212,0);
+  transition:border-color .5s,box-shadow .5s;pointer-events:none}
+body.input-focused .bg-focus-ring{
+  border-color:rgba(0,245,212,.04);
+  box-shadow:0 0 0 1px rgba(0,245,212,.02),0 0 65px 24px rgba(0,245,212,.045),inset 0 0 45px rgba(0,245,212,.02);
+  animation:focusPulse 2.2s ease-in-out infinite}
+@keyframes focusPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.03)}}
+
+/* ── HUD corners ── */
+.corner{position:absolute;width:26px;height:26px;pointer-events:none;opacity:.13;transition:opacity .5s}
+.corner-tl{top:14px;left:14px;border-top:1.5px solid var(--teal);border-left:1.5px solid var(--teal)}
+.corner-tr{top:14px;right:14px;border-top:1.5px solid var(--teal);border-right:1.5px solid var(--teal)}
+.corner-bl{bottom:14px;left:14px;border-bottom:1.5px solid var(--teal);border-left:1.5px solid var(--teal)}
+.corner-br{bottom:14px;right:14px;border-bottom:1.5px solid var(--teal);border-right:1.5px solid var(--teal)}
+body.input-focused .corner{opacity:.42}
+[data-strength="strong"] .corner{opacity:.56}
+[data-breach="yes"] .corner{border-color:var(--breach-red)!important;opacity:.45!important}
+
+/* ═══════════════════════════════════════════════
+   SHELL
+═══════════════════════════════════════════════ */
+.shell{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:1.5rem 1.25rem 3rem;display:flex;flex-direction:column;gap:1.25rem}
+
+/* ═══════════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════════ */
+.hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.8rem 1.3rem;
+  background:var(--nav-bg);
+  border:1px solid var(--card-border);
+  border-radius:var(--r4);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  animation:slideDown .55s var(--ez) both;
+  transition:background .4s,border-color .4s}
+@keyframes slideDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+.brand{display:flex;align-items:center;gap:.8rem}
+.b-ico{
+  width:46px;height:46px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,rgba(0,245,212,.08),rgba(0,245,212,.04));
+  border:1px solid rgba(0,245,212,.22);
+  border-radius:var(--r2);color:var(--teal);
+  animation:iconPulse 3.2s ease-in-out infinite;
+  transition:background .4s,border-color .4s}
+[data-theme="light"] .b-ico{background:rgba(0,153,168,.07);border-color:rgba(0,153,168,.25)}
+@keyframes iconPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,245,212,.12)}50%{box-shadow:0 0 0 9px rgba(0,245,212,0)}}
+.b-txt{display:flex;flex-direction:column;gap:3px}
+.b-name{font-family:var(--fhud);font-size:1.12rem;font-weight:700;letter-spacing:.08em;color:var(--tw);line-height:1;transition:color .4s}
+.b-sub{font-family:var(--fhud);font-size:.43rem;letter-spacing:.22em;color:var(--tealm)}
+.hdr-right{display:flex;align-items:center;gap:.65rem}
+/* Theme toggle */
+.theme-wrap{display:flex;align-items:center;gap:.45rem;cursor:pointer}
+.theme-ico{font-size:.88rem;line-height:1}
+.theme-btn{
+  width:44px;height:23px;border-radius:999px;
+  background:var(--tg);border:1.5px solid var(--tealbd);
+  position:relative;transition:background .3s,border-color .3s;flex-shrink:0;cursor:pointer}
+.theme-btn::after{
+  content:'';position:absolute;top:2px;left:2px;
+  width:15px;height:15px;border-radius:50%;background:var(--tealm);
+  transition:transform .3s,background .3s}
+[data-theme="light"] .theme-btn::after{transform:translateX(20px);background:var(--ambm)}
+[data-theme="light"] .theme-btn{background:rgba(0,153,168,.1);border-color:rgba(0,153,168,.3)}
+/* Badge */
+.badge{
+  display:flex;align-items:center;gap:6px;padding:5px 14px;
+  background:rgba(0,245,212,.04);border:1px solid rgba(0,245,212,.13);
+  border-radius:999px;font-family:var(--fhud);font-size:.52rem;
+  letter-spacing:.15em;color:var(--tealm);transition:color .2s,border-color .2s,background .4s}
+[data-theme="light"] .badge{background:rgba(0,153,168,.05);border-color:rgba(0,153,168,.18)}
+.bdot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:blink 2.2s ease-in-out infinite;transition:background .2s}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.badge.sc .bdot{background:var(--amb);animation:none}.badge.sc .btxt{color:var(--amb)}
+.badge.bw .bdot{background:var(--weak);animation:none}.badge.bw .btxt{color:var(--weak)}
+.badge.bm .bdot{background:var(--med);animation:none}.badge.bm .btxt{color:var(--med)}
+.badge.bs .bdot{background:var(--teal)}.badge.bs .btxt{color:var(--teal)}
+.badge.br .bdot{background:var(--breach-red);animation:blink .8s ease-in-out infinite}.badge.br .btxt{color:var(--breach-red)}
+
+/* ═══════════════════════════════════════════════
+   TAB NAV
+═══════════════════════════════════════════════ */
+.tab-nav{
+  display:flex;background:var(--nav-bg);
+  border:1px solid var(--card-border);border-radius:var(--r3);
+  padding:6px;gap:4px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  animation:slideDown .55s var(--ez) .1s both;transition:background .4s,border-color .4s}
+.tab-btn{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;
+  padding:.65rem .5rem;border-radius:var(--r2);
+  font-family:var(--fhud);font-size:.48rem;letter-spacing:.14em;
+  color:var(--ts);transition:all .22s var(--ez);white-space:nowrap}
+.tab-btn .tnum{
+  width:21px;height:21px;border-radius:50%;
+  background:rgba(0,245,212,.06);border:1px solid rgba(0,245,212,.12);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.5rem;color:var(--ts);flex-shrink:0;transition:all .22s}
+.tab-btn:hover{color:var(--tm)}
+.tab-btn.active{background:rgba(0,245,212,.08);color:var(--tealm);border:1px solid rgba(0,245,212,.2)}
+[data-theme="light"] .tab-btn.active{background:rgba(0,153,168,.08);border-color:rgba(0,153,168,.25)}
+.tab-btn.active .tnum{background:rgba(0,245,212,.18);border-color:rgba(0,245,212,.35);color:var(--teal)}
+.tab-btn.done .tnum{background:rgba(0,245,212,.15);border-color:var(--tealm);color:var(--teal)}
+.tab-btn.done{color:var(--tealm)}
+.prog-track{height:2px;background:var(--tg);border-radius:2px;overflow:hidden;margin:-.4rem 0 -.2rem;transition:background .4s}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--teald),var(--teal));border-radius:2px;transition:width .4s var(--ez);box-shadow:0 0 8px var(--teal)}
+
+/* ═══════════════════════════════════════════════
+   PAGES
+═══════════════════════════════════════════════ */
+.page{display:none;animation:pageIn .4s var(--ez) both}
+.page.active{display:flex;flex-direction:column;gap:1.25rem}
+@keyframes pageIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+
+/* ═══════════════════════════════════════════════
+   CARD
+═══════════════════════════════════════════════ */
+.vcard{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:var(--r4);padding:2rem;position:relative;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(0,245,212,.025),inset 0 1px 0 rgba(0,245,212,.08),0 40px 100px rgba(0,0,0,.82),0 12px 30px rgba(0,0,0,.55);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  transition:background .4s,border-color .4s,box-shadow .6s}
+[data-theme="light"] .vcard{box-shadow:0 8px 40px rgba(0,90,110,.08),0 2px 12px rgba(0,0,0,.05)}
+.vcard::before{content:'';position:absolute;top:0;left:16%;right:16%;height:1px;background:linear-gradient(90deg,transparent,var(--teal),var(--amb),transparent);opacity:.4;transition:opacity .4s}
+[data-theme="light"] .vcard::before{opacity:.2}
+@keyframes cardShimmer{0%,100%{box-shadow:0 0 0 1px rgba(0,245,212,.025),inset 0 1px 0 rgba(0,245,212,.08),0 40px 100px rgba(0,0,0,.82),0 12px 30px rgba(0,0,0,.55)}50%{box-shadow:0 0 0 1px rgba(0,245,212,.14),inset 0 1px 0 rgba(0,245,212,.22),0 40px 100px rgba(0,0,0,.82),0 12px 30px rgba(0,0,0,.55),0 0 50px rgba(0,245,212,.14)}}
+[data-strength="strong"] .vcard{animation:cardShimmer 3.5s ease-in-out infinite}
+
+/* ═══════════════════════════════════════════════
+   PAGE 1 — WELCOME
+═══════════════════════════════════════════════ */
+.welcome-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2rem;padding:1.5rem 1rem}
+.w-icon{width:100px;height:100px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(0,245,212,.07),rgba(0,245,212,.03));border:2px solid rgba(0,245,212,.2);border-radius:30px;color:var(--teal);animation:iconPulse 3.2s ease-in-out infinite;margin:0 auto;transition:background .4s,border-color .4s}
+[data-theme="light"] .w-icon{background:rgba(0,153,168,.06);border-color:rgba(0,153,168,.22)}
+.w-title{font-family:var(--fhud);font-weight:900;line-height:1.12}
+.w-t1{display:block;font-size:clamp(1rem,4vw,1.3rem);color:var(--tm);letter-spacing:.04em;transition:color .4s}
+.w-t2{display:block;font-size:clamp(1.9rem,6vw,2.7rem);color:var(--tw);letter-spacing:-.03em;transition:color .4s}
+.w-t2 em{font-style:normal;color:var(--teal);text-shadow:0 0 32px rgba(0,245,212,.4)}
+[data-theme="light"] .w-t2 em{text-shadow:0 0 20px rgba(0,153,168,.3)}
+.w-sub{font-size:.92rem;color:var(--ts);font-weight:300;max-width:440px;line-height:1.7;transition:color .4s}
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;width:100%;margin-top:.5rem}
+.feat{display:flex;flex-direction:column;align-items:center;gap:.6rem;padding:1.1rem .8rem;background:var(--bg3);border:1px solid rgba(0,245,212,.06);border-radius:var(--r2);transition:border-color .25s,background .25s,transform .25s}
+[data-theme="light"] .feat{border-color:rgba(0,153,168,.1)}
+.feat:hover{border-color:rgba(0,245,212,.22);background:rgba(0,245,212,.03);transform:translateY(-2px)}
+[data-theme="light"] .feat:hover{border-color:rgba(0,153,168,.28);background:rgba(0,153,168,.04)}
+.feat-ico{color:var(--tealm);display:flex}
+.feat-lbl{font-family:var(--fhud);font-size:.44rem;letter-spacing:.16em;color:var(--ts);text-align:center;line-height:1.5;transition:color .4s}
+.start-btn{
+  display:flex;align-items:center;justify-content:center;gap:.7rem;
+  padding:1.1rem 2.8rem;
+  background:linear-gradient(135deg,var(--tealm) 0%,var(--teal) 100%);
+  border-radius:var(--r2);color:#020a0e;
+  font-family:var(--fhud);font-size:.65rem;font-weight:700;letter-spacing:.18em;
+  position:relative;overflow:hidden;margin-top:.5rem;
+  transition:transform .18s,box-shadow .18s,filter .18s}
+.start-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.16) 0%,transparent 60%);pointer-events:none}
+.start-btn:hover{transform:translateY(-2px);box-shadow:0 10px 36px rgba(0,245,212,.38),0 4px 14px rgba(0,0,0,.45);filter:brightness(1.08)}
+.start-btn:active{transform:translateY(0)}
+[data-theme="light"] .start-btn{color:#fff}
+
+/* Keyboard shortcuts */
+.kbd-panel{background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--r4);padding:1.3rem 1.6rem;display:flex;flex-direction:column;gap:.9rem;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);transition:background .4s,border-color .4s}
+.kbd-hdr{display:flex;align-items:center;gap:.6rem}
+.kbd-hdr-ico{color:var(--tealm);display:flex}
+.kbd-hdr-txt{font-family:var(--fhud);font-size:.5rem;letter-spacing:.2em;color:var(--tealm)}
+.kbd-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.kbd-row{display:flex;align-items:center;justify-content:space-between;padding:.55rem .75rem;background:var(--bg3);border:1px solid rgba(0,245,212,.04);border-radius:8px;transition:background .4s}
+[data-theme="light"] .kbd-row{border-color:rgba(0,153,168,.07)}
+.kbd-desc{font-size:.77rem;color:var(--ts);transition:color .4s}
+.kbd-keys{display:flex;align-items:center;gap:3px}
+.kk{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;background:rgba(0,245,212,.06);border:1px solid rgba(0,245,212,.18);border-radius:4px;font-family:var(--fhud);font-size:.45rem;letter-spacing:.08em;color:var(--tealm);min-width:22px;line-height:1.7}
+[data-theme="light"] .kk{background:rgba(0,153,168,.06);border-color:rgba(0,153,168,.22)}
+.kbd-plus{font-size:.6rem;color:var(--ts);margin:0 1px}
+
+/* ═══════════════════════════════════════════════
+   PAGE 2 — ANALYZE
+═══════════════════════════════════════════════ */
+.izone{display:flex;flex-direction:column;gap:1rem}
+.p2-header{display:flex;flex-direction:column;gap:.4rem;padding-bottom:.25rem}
+.p2-title{font-family:var(--fhud);font-size:1.12rem;font-weight:700;color:var(--tw);letter-spacing:.04em;transition:color .4s}
+.p2-sub{font-size:.83rem;color:var(--ts);transition:color .4s}
+.ilrow{display:flex;align-items:center;justify-content:space-between}
+.ilbl{font-family:var(--fhud);font-size:.56rem;letter-spacing:.2em;color:var(--tealm);display:flex;align-items:center;gap:.45rem}
+.cctr{font-family:var(--fhud);font-size:.52rem;letter-spacing:.1em;color:var(--ts);transition:color .2s}
+.ibox{
+  display:flex;align-items:center;
+  background:var(--bgi);border:1.5px solid var(--tealbd);
+  border-radius:var(--r2);padding:0 .5rem;
+  transition:border-color .3s var(--ez),box-shadow .3s var(--ez),background .4s}
+.ibox:focus-within{border-color:var(--tealbh);background:var(--bgi);box-shadow:0 0 0 3px rgba(0,245,212,.07),0 0 24px rgba(0,245,212,.06),inset 0 0 20px rgba(0,245,212,.02)}
+[data-theme="light"] .ibox:focus-within{box-shadow:0 0 0 3px rgba(0,153,168,.1)}
+.ibox.shake{animation:shk .38s ease;border-color:var(--weak)!important;box-shadow:0 0 0 3px rgba(255,71,87,.1)!important}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.ipfx{color:var(--ts);display:flex;align-items:center;padding:0 .55rem;flex-shrink:0;transition:color .2s}
+.ibox:focus-within .ipfx{color:var(--tealm)}
+.pwin{flex:1;background:transparent;border:none;outline:none;color:var(--tw);font-size:1rem;letter-spacing:.1em;padding:.95rem .45rem;caret-color:var(--teal);transition:color .4s}
+.pwin::placeholder{color:var(--tg);font-size:.9rem;letter-spacing:.02em}
+.eyebtn{width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:var(--r1);color:var(--ts);transition:color .2s,background .2s}
+.eyebtn:hover{color:var(--teal);background:rgba(0,245,212,.07)}
+[data-theme="light"] .eyebtn:hover{background:rgba(0,153,168,.07)}
+/* Live bar */
+.livrow{display:flex;align-items:center;gap:.75rem}
+.segs{display:flex;gap:5px;flex:1}
+.seg{flex:1;height:4px;border-radius:2px;background:var(--tg);transition:background .25s var(--ez),box-shadow .25s,transform .3s var(--espring)}
+.seg.aw{background:var(--weak);box-shadow:0 0 7px var(--weak);transform:scaleY(1.6)}
+.seg.am{background:var(--med);box-shadow:0 0 7px var(--med);transform:scaleY(1.6)}
+.seg.as{background:var(--strong);box-shadow:0 0 9px var(--strong);transform:scaleY(1.6)}
+.livtxt{font-family:var(--fhud);font-size:.56rem;letter-spacing:.14em;min-width:58px;text-align:right;color:var(--ts);transition:color .2s}
+.livtxt.lw{color:var(--weak)}.livtxt.lm{color:var(--med)}.livtxt.ls{color:var(--strong)}
+/* Breach quick indicator under bar */
+.breach-live{
+  display:none;align-items:center;gap:.55rem;
+  padding:.5rem .85rem;
+  background:rgba(255,45,85,.07);
+  border:1px solid var(--breach-border);
+  border-radius:var(--r2);
+  font-family:var(--fhud);font-size:.48rem;letter-spacing:.12em;
+  color:var(--breach-red);
+  animation:breachAppear .3s var(--espring) both}
+.breach-live.show{display:flex}
+@keyframes breachAppear{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.breach-live-dot{width:7px;height:7px;border-radius:50%;background:var(--breach-red);animation:blink .7s ease-in-out infinite;flex-shrink:0}
+.breach-live-count{color:var(--breach-red);font-weight:700}
+/* Saved hint */
+#saved-hint{display:none;font-family:var(--fhud);font-size:.48rem;letter-spacing:.14em;color:var(--tealm);padding:.38rem .75rem;background:rgba(0,245,212,.06);border:1px solid rgba(0,245,212,.18);border-radius:8px;text-align:center}
+[data-theme="light"] #saved-hint{background:rgba(0,153,168,.06);border-color:rgba(0,153,168,.22)}
+/* Buttons row */
+.brow{display:flex;gap:.75rem;align-items:stretch}
+.btan{flex:1;display:flex;align-items:center;justify-content:center;gap:.6rem;padding:.95rem 1.5rem;background:linear-gradient(135deg,var(--tealm) 0%,var(--teal) 100%);border-radius:var(--r2);color:#020a0e;font-family:var(--fhud);font-size:.6rem;font-weight:700;letter-spacing:.15em;position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s,filter .18s}
+.btan::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15) 0%,transparent 60%);pointer-events:none}
+.btan:hover{transform:translateY(-2px);box-shadow:0 10px 36px rgba(0,245,212,.38),0 4px 14px rgba(0,0,0,.45);filter:brightness(1.08)}
+.btan:active{transform:translateY(0)}
+.btan:disabled{opacity:.65;pointer-events:none}
+[data-theme="light"] .btan{color:#fff}
+.brst{display:flex;align-items:center;gap:.5rem;padding:.95rem 1.25rem;background:rgba(255,209,102,.05);border:1.5px solid var(--ambd);border-radius:var(--r2);color:var(--ambm);font-family:var(--fhud);font-size:.58rem;font-weight:600;letter-spacing:.12em;transition:all .18s}
+.brst:hover{background:rgba(255,209,102,.1);color:var(--amb);transform:translateY(-1px);box-shadow:0 4px 18px rgba(255,209,102,.18)}
+
+/* ═══════════════════════════════════════════════
+   PAGE 3 — RESULTS
+═══════════════════════════════════════════════ */
+.res-header{display:flex;flex-direction:column;gap:.4rem}
+.results{display:flex;flex-direction:column;gap:1.8rem}
+/* Ring */
+.rwrap{display:flex;justify-content:center;align-items:center;position:relative;padding:.75rem 0}
+.ring{position:relative;width:218px;height:218px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.dr{position:absolute;border-radius:50%;border:1px dashed rgba(0,245,212,.05);pointer-events:none;transition:border-color .4s}
+[data-theme="light"] .dr{border-color:rgba(0,153,168,.08)}
+.dr1{inset:-24px;animation:ringRot 32s linear infinite}
+.dr2{inset:-12px;animation:ringRot 21s linear infinite reverse}
+@keyframes ringRot{to{transform:rotate(360deg)}}
+.rsvg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.rtrk{fill:none;stroke:rgba(0,245,212,.05);stroke-width:11;transition:stroke .4s}
+[data-theme="light"] .rtrk{stroke:rgba(0,153,168,.08)}
+.rprog{fill:none;stroke:var(--teal);stroke-width:11;stroke-linecap:round;stroke-dasharray:565.49;stroke-dashoffset:565.49;transition:stroke-dashoffset .78s var(--ez),stroke .4s;filter:drop-shadow(0 0 8px var(--teal))}
+.rinn{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
+.rnum{font-family:var(--fhud);font-size:2.9rem;font-weight:900;line-height:1;letter-spacing:-.04em;color:var(--tw);transition:color .4s}
+.rden{font-family:var(--fhud);font-size:.6rem;color:var(--ts);letter-spacing:.1em;transition:color .4s}
+.rlbl{font-family:var(--fhud);font-size:.62rem;font-weight:700;letter-spacing:.22em;color:var(--tealm);margin-top:3px;transition:color .4s}
+.ticks{position:absolute;inset:-9px;pointer-events:none}
+.tk{position:absolute;top:50%;left:50%;width:3px;height:7px;background:rgba(0,245,212,.13);border-radius:2px;transform-origin:0 0;transform:rotate(var(--a)) translateX(-1.5px) translateY(-125px);transition:background .4s}
+[data-theme="light"] .tk{background:rgba(0,153,168,.15)}
+.sw .rprog{stroke:var(--weak);filter:drop-shadow(0 0 8px var(--weak))}.sw .rnum{color:var(--weak)}.sw .rlbl{color:var(--weak)}
+.sm .rprog{stroke:var(--med);filter:drop-shadow(0 0 9px var(--med))}.sm .rnum{color:var(--med)}.sm .rlbl{color:var(--med)}
+.ss .rprog{stroke:var(--strong);filter:drop-shadow(0 0 12px var(--strong))}.ss .rnum{color:var(--strong)}.ss .rlbl{color:var(--strong)}
+
+/* ── BREACH RESULT CARD ── */
+.breach-card{
+  border-radius:var(--r3);padding:1.35rem 1.5rem;
+  position:relative;overflow:hidden;
+  transition:all .4s var(--ez)}
+.breach-card.safe{
+  background:rgba(0,245,212,.04);
+  border:1px solid rgba(0,245,212,.18);
+  box-shadow:inset 0 1px 0 rgba(0,245,212,.08)}
+[data-theme="light"] .breach-card.safe{background:rgba(0,153,168,.04);border-color:rgba(0,153,168,.22)}
+.breach-card.compromised{
+  background:linear-gradient(135deg,rgba(255,45,85,.07),rgba(61,0,16,.18));
+  border:1px solid var(--breach-border);
+  box-shadow:0 0 0 1px rgba(255,45,85,.08),inset 0 1px 0 rgba(255,45,85,.12),0 8px 32px rgba(255,45,85,.1);
+  animation:breachCardPulse 2.5s ease-in-out infinite}
+@keyframes breachCardPulse{0%,100%{box-shadow:0 0 0 1px rgba(255,45,85,.08),inset 0 1px 0 rgba(255,45,85,.12),0 8px 32px rgba(255,45,85,.1)}50%{box-shadow:0 0 0 1px rgba(255,45,85,.18),inset 0 1px 0 rgba(255,45,85,.2),0 8px 40px rgba(255,45,85,.2)}}
+.breach-card.checking{
+  background:rgba(255,209,102,.04);
+  border:1px solid rgba(255,209,102,.2)}
+.breach-card::before{content:'';position:absolute;top:0;left:0;width:4px;bottom:0;border-radius:4px 0 0 4px}
+.breach-card.safe::before{background:linear-gradient(180deg,var(--teal),var(--tealm))}
+.breach-card.compromised::before{background:linear-gradient(180deg,#ff2d55,#c0002a)}
+.breach-card.checking::before{background:linear-gradient(180deg,var(--amb),var(--ambm))}
+/* Breach card header */
+.bc-head{display:flex;align-items:flex-start;gap:.85rem;margin-bottom:1rem}
+.bc-icon-wrap{
+  width:44px;height:44px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r2);font-size:1.3rem;position:relative}
+.bc-icon-wrap.safe-ico{background:rgba(0,245,212,.08);border:1px solid rgba(0,245,212,.22);color:var(--teal)}
+.bc-icon-wrap.danger-ico{background:rgba(255,45,85,.1);border:1px solid rgba(255,45,85,.3);color:var(--breach-red);animation:dangerPulse 1.5s ease-in-out infinite}
+@keyframes dangerPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,45,85,.2)}50%{box-shadow:0 0 0 8px rgba(255,45,85,0)}}
+.bc-icon-wrap.check-ico{background:rgba(255,209,102,.07);border:1px solid rgba(255,209,102,.25);color:var(--ambm)}
+.bc-text{flex:1}
+.bc-title{font-family:var(--fhud);font-size:.72rem;font-weight:700;letter-spacing:.12em;margin-bottom:.32rem}
+.bc-title.safe-t{color:var(--teal)}
+.bc-title.danger-t{color:var(--breach-red)}
+.bc-title.check-t{color:var(--ambm)}
+.bc-desc{font-size:.83rem;color:var(--tm);line-height:1.56;transition:color .4s}
+/* Breach count pill */
+.breach-count-pill{
+  display:inline-flex;align-items:center;gap:.5rem;
+  margin-top:.85rem;
+  padding:.5rem 1rem;
+  background:rgba(255,45,85,.1);
+  border:1px solid rgba(255,45,85,.25);
+  border-radius:999px;
+  font-family:var(--fhud);font-size:.5rem;letter-spacing:.14em;color:var(--breach-red)}
+.bcp-num{font-size:.95rem;font-weight:900;color:var(--breach-red);font-family:var(--fhud);letter-spacing:-.01em;line-height:1}
+/* Breach tips */
+.breach-tips{display:flex;flex-direction:column;gap:.55rem;margin-top:.95rem}
+.btip{display:flex;align-items:flex-start;gap:.6rem;font-size:.82rem;color:var(--tm);line-height:1.5;animation:slideX .28s var(--ez) both;transition:color .4s}
+@keyframes slideX{from{opacity:0;transform:translateX(-7px)}to{opacity:1;transform:translateX(0)}}
+.btip-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:.35rem}
+.btip-dot.red{background:var(--breach-red)}
+.btip-dot.green{background:var(--teal)}
+/* Spinner for checking state */
+.check-spinner{width:22px;height:22px;border:2px solid rgba(255,209,102,.2);border-top-color:var(--ambm);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;margin-top:1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Perfect badge */
+.perfect-badge{display:none;align-items:center;justify-content:center;gap:.45rem;padding:.5rem 1.1rem;background:linear-gradient(135deg,rgba(0,245,212,.12),rgba(255,209,102,.08));border:1px solid rgba(0,245,212,.3);border-radius:999px;font-family:var(--fhud);font-size:.5rem;letter-spacing:.18em;color:var(--teal);margin:-.6rem auto 0;animation:glowLabel 2s ease-in-out infinite alternate}
+.perfect-badge.show{display:flex}
+@keyframes glowLabel{0%{box-shadow:0 0 8px rgba(0,245,212,.2)}100%{box-shadow:0 0 28px rgba(0,245,212,.55),0 0 48px rgba(0,245,212,.14)}}
+
+/* Criteria */
+.crgrid{display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
+.cri{display:flex;align-items:center;justify-content:space-between;padding:.82rem .95rem;background:var(--bg3);border:1px solid rgba(0,245,212,.04);border-radius:var(--r2);gap:.5rem;opacity:.42;transform:translateY(5px);transition:border-color .3s,background .3s,box-shadow .3s,opacity .3s,transform .3s}
+[data-theme="light"] .cri{border-color:rgba(0,153,168,.07)}
+.cri.pass{border-color:rgba(0,245,212,.22);background:rgba(0,245,212,.035);box-shadow:inset 0 1px 0 rgba(0,245,212,.07);opacity:1;transform:translateY(0)}
+[data-theme="light"] .cri.pass{border-color:rgba(0,153,168,.26);background:rgba(0,153,168,.04)}
+.cri.fail{border-color:rgba(255,71,87,.13);background:rgba(255,71,87,.025);opacity:1;transform:translateY(0)}
+.cri.pin{animation:crin .38s var(--espring) both}
+@keyframes crin{from{opacity:0;transform:translateY(9px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.crl{display:flex;align-items:center;gap:.5rem;min-width:0}
+.cico{width:20px;height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--ts);transition:color .2s}
+.cico svg{width:20px;height:20px}
+.ckm{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .32s .1s ease}
+.cri.pass .cico{color:var(--strong)}.cri.pass .ckm{stroke-dashoffset:0}
+.cri.fail .cico{color:var(--weak)}
+.cname{font-size:.77rem;color:var(--tm);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s}
+.cri.pass .cname{color:var(--tw)}
+.cpts{font-family:var(--fhud);font-size:.52rem;letter-spacing:.07em;color:var(--ts);white-space:nowrap;flex-shrink:0;transition:color .2s}
+.cri.pass .cpts{color:var(--tealm)}
+
+/* Suggestions */
+.sbox{background:var(--bg3);border:1px solid rgba(255,209,102,.1);border-radius:var(--r3);padding:1.15rem 1.35rem;position:relative;overflow:hidden;transition:background .4s,border-color .4s}
+[data-theme="light"] .sbox{border-color:rgba(196,122,0,.13);background:rgba(196,122,0,.025)}
+.sbox::before{content:'';position:absolute;top:0;left:0;width:3px;bottom:0;background:linear-gradient(180deg,var(--amb),var(--ambm));border-radius:3px 0 0 3px}
+.shd{display:flex;align-items:center;gap:.5rem;margin-bottom:.9rem}
+.shdi{color:var(--ambm);display:flex;align-items:center}
+.stlbl{font-family:var(--fhud);font-size:.52rem;letter-spacing:.22em;color:var(--ambm)}
+.slist{display:flex;flex-direction:column;gap:.5rem}
+.sph{font-size:.83rem;color:var(--ts);font-style:italic}
+.si{display:flex;align-items:flex-start;gap:.6rem;font-size:.83rem;color:var(--tm);line-height:1.5;animation:slideX .25s ease both;transition:color .4s}
+.si::before{content:'→';color:var(--ambm);font-size:.72rem;flex-shrink:0;margin-top:2px}
+.sok{display:flex;align-items:center;gap:.6rem;font-size:.86rem;color:var(--strong);font-weight:500}
+.sok::before{content:'✓';font-size:1rem}
+
+/* Action row */
+.action-row{display:flex;gap:.75rem}
+.btn-back{display:flex;align-items:center;gap:.5rem;padding:.88rem 1.35rem;background:rgba(255,209,102,.05);border:1.5px solid var(--ambd);border-radius:var(--r2);color:var(--ambm);font-family:var(--fhud);font-size:.56rem;font-weight:600;letter-spacing:.12em;transition:all .18s;flex-shrink:0}
+.btn-back:hover{background:rgba(255,209,102,.1);color:var(--amb);transform:translateY(-1px)}
+.btn-reanalyze{flex:1;display:flex;align-items:center;justify-content:center;gap:.6rem;padding:.88rem 1.5rem;background:linear-gradient(135deg,var(--tealm) 0%,var(--teal) 100%);border-radius:var(--r2);color:#020a0e;font-family:var(--fhud);font-size:.58rem;font-weight:700;letter-spacing:.15em;position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s,filter .18s}
+.btn-reanalyze::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15) 0%,transparent 60%);pointer-events:none}
+.btn-reanalyze:hover{transform:translateY(-2px);box-shadow:0 10px 36px rgba(0,245,212,.38);filter:brightness(1.08)}
+[data-theme="light"] .btn-reanalyze{color:#fff}
+
+/* Divider */
+.dvdr{display:flex;align-items:center;gap:1rem;margin:.1rem 0}
+.dl{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(0,245,212,.18),transparent);transition:background .4s}
+[data-theme="light"] .dl{background:linear-gradient(90deg,transparent,rgba(0,153,168,.22),transparent)}
+.dlbl{font-family:var(--fhud);font-size:.5rem;letter-spacing:.28em;color:var(--teald);white-space:nowrap;transition:color .4s}
+[data-theme="light"] .dlbl{color:var(--ts)}
+
+/* Save toast */
+.save-toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card-bg);border:1px solid var(--tealbd);border-radius:999px;padding:.58rem 1.3rem;font-family:var(--fhud);font-size:.5rem;letter-spacing:.15em;color:var(--tealm);box-shadow:0 8px 30px rgba(0,0,0,.36);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:9999;white-space:nowrap}
+.save-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+[data-theme="light"] .save-toast{box-shadow:0 8px 28px rgba(0,90,110,.12)}
+
+/* Footer */
+.ftr{text-align:center;font-size:.7rem;color:var(--ts);display:flex;align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap;animation:fup .4s var(--ez) .35s both;transition:color .4s}
+@keyframes fup{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.fsep{color:var(--tg)}
+
+/* Confetti */
+#confetti-canvas{position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:0;transition:opacity .3s}
+#confetti-canvas.active{opacity:1}
+
+/* RESPONSIVE */
+@media(max-width:500px){
+  .shell{padding:1rem .85rem 2.5rem;gap:1rem}
+  .vcard{padding:1.4rem 1.1rem;border-radius:var(--r3)}
+  .feat-grid{grid-template-columns:1fr 1fr}
+  .ring{width:180px;height:180px}
+  .rnum{font-size:2.2rem}
+  .crgrid{grid-template-columns:1fr}
+  .action-row{flex-direction:column}
+  .tab-btn span.tlabel{display:none}
+  .brow{flex-direction:column}
+  .kbd-grid{grid-template-columns:1fr}
+  .float-el:nth-child(n+7){display:none}
+  .bg-scan-3,.bg-scan-4{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+
+<!-- ── Confetti canvas ── -->
+<canvas id="confetti-canvas"></canvas>
+<!-- ── Toast ── -->
+<div class="save-toast" id="save-toast">✓ SAVED</div>
+
+<!-- ════════════════════════════════════════════
+     BACKGROUND ANIMATION SYSTEM
+════════════════════════════════════════════ -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-gd"></div>
+  <div class="bg-gl"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Shield -->
+  <div class="bg-shield-wrap">
+    <svg class="bg-shield" viewBox="0 0 220 245" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M110 10 L196 44 L196 124 Q196 188 110 234 Q24 188 24 124 L24 44 Z" stroke="var(--teal)" stroke-width="1.4" fill="none"/>
+      <path d="M110 32 L176 60 L176 122 Q176 175 110 212 Q44 175 44 122 L44 60 Z" stroke="var(--teal)" stroke-width=".7" fill="none" stroke-dasharray="5 10"/>
+      <path d="M110 54 L156 76 L156 120 Q156 160 110 188 Q64 160 64 120 L64 76 Z" stroke="var(--teal)" stroke-width=".5" fill="none"/>
+      <!-- Center emblem -->
+      <path d="M110 88 L126 100 L126 120 Q126 134 110 142 Q94 134 94 120 L94 100 Z" stroke="var(--teal)" stroke-width=".9" fill="none"/>
+      <circle cx="110" cy="122" r="8" stroke="var(--teal)" stroke-width=".7" fill="none"/>
+      <!-- Decorative rings -->
+      <circle cx="110" cy="122" r="52" stroke="var(--teal)" stroke-width=".4" stroke-dasharray="3 14"/>
+      <circle cx="110" cy="122" r="72" stroke="var(--teal)" stroke-width=".3" stroke-dasharray="2 18"/>
+      <!-- Corner ticks -->
+      <line x1="68" y1="68" x2="78" y2="78" stroke="var(--teal)" stroke-width=".8"/>
+      <line x1="152" y1="68" x2="142" y2="78" stroke="var(--teal)" stroke-width=".8"/>
+      <line x1="68" y1="170" x2="78" y2="160" stroke="var(--teal)" stroke-width=".8"/>
+      <line x1="152" y1="170" x2="142" y2="160" stroke="var(--teal)" stroke-width=".8"/>
+    </svg>
+  </div>
+
+  <!-- Strength glow -->
+  <div class="bg-glow"></div>
+  <!-- Focus ring -->
+  <div class="bg-focus-ring"></div>
+  <!-- Scan lines -->
+  <div class="bg-scan bg-scan-1"></div>
+  <div class="bg-scan bg-scan-2"></div>
+  <div class="bg-scan bg-scan-3"></div>
+  <div class="bg-scan bg-scan-4"></div>
+
+  <!-- ── 12 Floating elements (bigger) ── -->
+  <div class="float-wrap">
+    <!-- 1. Large lock — upper left -->
+    <div class="float-el" style="top:6%;left:3%;--fd:9s;animation:floatA 9s ease-in-out infinite">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <!-- 2. Key — mid left -->
+    <div class="float-el" style="top:36%;left:1.5%;--fd:12s;animation:floatB 12s ease-in-out infinite;animation-delay:-3s">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21.5 8.5l-5.5 5.5"/><path d="M15.5 8.5l2 2"/><path d="M18.5 5.5l2 2"/></svg>
+    </div>
+    <!-- 3. Lock — upper right -->
+    <div class="float-el" style="top:9%;right:4%;--fd:11s;animation:floatC 11s ease-in-out infinite;animation-delay:-5s">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <!-- 4. Key — lower right -->
+    <div class="float-el" style="bottom:16%;right:2.5%;--fd:14s;animation:floatA 14s ease-in-out infinite;animation-delay:-7s">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21.5 8.5l-5.5 5.5"/><path d="M15.5 8.5l2 2"/><path d="M18.5 5.5l2 2"/></svg>
+    </div>
+    <!-- 5. Small lock — lower left -->
+    <div class="float-el" style="bottom:20%;left:3.5%;--fd:8s;animation:floatB 8s ease-in-out infinite;animation-delay:-1s">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <!-- 6. Shield mini — mid right -->
+    <div class="float-el" style="top:52%;right:3%;--fd:16s;animation:floatC 16s ease-in-out infinite;animation-delay:-9s">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <!-- 7. Lock tiny — upper mid -->
+    <div class="float-el" style="top:3%;left:40%;--fd:13s;animation:floatD 13s ease-in-out infinite;animation-delay:-6s">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <!-- 8. Key mini — bottom centre -->
+    <div class="float-el" style="bottom:7%;left:36%;--fd:10s;animation:floatA 10s ease-in-out infinite;animation-delay:-4s">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21.5 8.5l-5.5 5.5M15.5 8.5l2 2M18.5 5.5l2 2"/></svg>
+    </div>
+    <!-- 9. Shield — bottom left mid -->
+    <div class="float-el" style="bottom:42%;left:1%;--fd:18s;animation:floatB 18s ease-in-out infinite;animation-delay:-12s">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <!-- 10. Lock — far right mid-low -->
+    <div class="float-el" style="top:68%;right:1.5%;--fd:15s;animation:floatD 15s ease-in-out infinite;animation-delay:-8s">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <!-- 11. Key — upper far right -->
+    <div class="float-el" style="top:28%;right:1%;--fd:11s;animation:floatC 11s ease-in-out infinite;animation-delay:-2s">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21.5 8.5l-5.5 5.5"/><path d="M15.5 8.5l2 2"/><path d="M18.5 5.5l2 2"/></svg>
+    </div>
+    <!-- 12. Shield large — bottom right far -->
+    <div class="float-el" style="bottom:4%;right:8%;--fd:20s;animation:floatA 20s ease-in-out infinite;animation-delay:-15s">
+      <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+  </div>
+
+  <!-- Particles -->
+  <div class="particle-layer" id="particle-layer"></div>
+
+  <!-- Orbs -->
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <!-- HUD corners -->
+  <div class="corner corner-tl"></div>
+  <div class="corner corner-tr"></div>
+  <div class="corner corner-bl"></div>
+  <div class="corner corner-br"></div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     MAIN SHELL
+════════════════════════════════════════════ -->
+<div class="shell">
+
+  <!-- Header -->
+  <header class="hdr">
+    <div class="brand">
+      <div class="b-ico">
+        <svg width="24" height="24" viewBox="0 0 40 40" fill="none">
+          <rect x="6" y="4" width="28" height="32" rx="4" stroke="currentColor" stroke-width="2"/>
+          <rect x="11" y="9" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="20" cy="28" r="3" fill="currentColor"/>
+          <path d="M20 25v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M15 16h10M15 12h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="b-txt">
+        <span class="b-name">VaultScan</span>
+        <span class="b-sub">PASSWORD INTELLIGENCE</span>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="theme-wrap" onclick="toggleTheme()" title="Toggle theme (Alt+T)">
+        <span class="theme-ico">🌙</span>
+        <div class="theme-btn"></div>
+        <span class="theme-ico">☀️</span>
+      </div>
+      <div class="badge" id="badge">
+        <span class="bdot" id="bdot"></span>
+        <span class="btxt" id="btxt">READY</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="tab-nav" role="tablist">
+    <button class="tab-btn active" id="tab1-btn" role="tab" aria-selected="true" onclick="goTo(1)">
+      <span class="tnum">1</span><span class="tlabel">Welcome</span>
+    </button>
+    <button class="tab-btn" id="tab2-btn" role="tab" aria-selected="false" onclick="goTo(2)">
+      <span class="tnum">2</span><span class="tlabel">Analyze</span>
+    </button>
+    <button class="tab-btn" id="tab3-btn" role="tab" aria-selected="false" onclick="goTo(3)">
+      <span class="tnum">3</span><span class="tlabel">Results</span>
+    </button>
+  </nav>
+  <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:33.3%"></div></div>
+
+  <!-- ── PAGE 1: WELCOME ── -->
+  <div class="page active" id="page1" role="tabpanel">
+    <div class="vcard">
+      <div class="welcome-wrap">
+        <div class="w-icon">
+          <svg width="52" height="52" viewBox="0 0 40 40" fill="none">
+            <rect x="6" y="4" width="28" height="32" rx="4" stroke="currentColor" stroke-width="2"/>
+            <rect x="11" y="9" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="20" cy="28" r="3" fill="currentColor"/>
+            <path d="M20 25v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M15 16h10M15 12h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="w-title">
+          <span class="w-t1">Welcome to</span>
+          <span class="w-t2">Vault<em>Scan</em></span>
+        </div>
+        <p class="w-sub">Intelligent password analysis with real-time breach detection. We check your password against billions of known breaches using privacy-preserving k-anonymity — your password never leaves your device.</p>
+        <div class="feat-grid">
+          <div class="feat">
+            <span class="feat-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            <span class="feat-lbl">STRENGTH ANALYSIS</span>
+          </div>
+          <div class="feat">
+            <span class="feat-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg></span>
+            <span class="feat-lbl">LIVE BREACH CHECK</span>
+          </div>
+          <div class="feat">
+            <span class="feat-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <span class="feat-lbl">ZERO DATA STORED</span>
+          </div>
+        </div>
+        <button class="start-btn" onclick="goTo(2)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Start Scanning
+        </button>
+      </div>
+    </div>
+    <div class="kbd-panel">
+      <div class="kbd-hdr">
+        <span class="kbd-hdr-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span>
+        <span class="kbd-hdr-txt">KEYBOARD SHORTCUTS</span>
+      </div>
+      <div class="kbd-grid">
+        <div class="kbd-row"><span class="kbd-desc">Analyze password</span><div class="kbd-keys"><span class="kk">Enter</span></div></div>
+        <div class="kbd-row"><span class="kbd-desc">Save password</span><div class="kbd-keys"><span class="kk">Alt</span><span class="kbd-plus">+</span><span class="kk">S</span></div></div>
+        <div class="kbd-row"><span class="kbd-desc">Recall saved</span><div class="kbd-keys"><span class="kk">Alt</span><span class="kbd-plus">+</span><span class="kk">R</span></div></div>
+        <div class="kbd-row"><span class="kbd-desc">Toggle theme</span><div class="kbd-keys"><span class="kk">Alt</span><span class="kbd-plus">+</span><span class="kk">T</span></div></div>
+        <div class="kbd-row"><span class="kbd-desc">Reset / clear</span><div class="kbd-keys"><span class="kk">Alt</span><span class="kbd-plus">+</span><span class="kk">X</span></div></div>
+        <div class="kbd-row"><span class="kbd-desc">Jump to Analyze</span><div class="kbd-keys"><span class="kk">Alt</span><span class="kbd-plus">+</span><span class="kk">2</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PAGE 2: ANALYZE ── -->
+  <div class="page" id="page2" role="tabpanel">
+    <div class="vcard">
+      <div class="izone">
+        <div class="p2-header">
+          <div class="p2-title">Enter Your Password</div>
+          <div class="p2-sub">Type below for real-time strength analysis + breach database check via HIBP k-anonymity.</div>
+        </div>
+        <div class="dvdr"><span class="dl"></span><span class="dlbl">PASSWORD INPUT</span><span class="dl"></span></div>
+        <div class="ilrow">
+          <label for="pwin" class="ilbl"><span style="font-size:.68rem">⬡</span> ENTER PASSWORD</label>
+          <span class="cctr" id="cctr">0 chars</span>
+        </div>
+        <div class="ibox" id="ibox">
+          <span class="ipfx"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          <input type="password" id="pwin" class="pwin" placeholder="Enter your password…" autocomplete="new-password" spellcheck="false" aria-label="Password input"/>
+          <button class="eyebtn" id="eyebtn" aria-label="Toggle visibility">
+            <svg id="eshow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="ehide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </div>
+        <!-- Live strength bar -->
+        <div class="livrow">
+          <div class="segs">
+            <div class="seg" id="s1"></div><div class="seg" id="s2"></div>
+            <div class="seg" id="s3"></div><div class="seg" id="s4"></div>
+            <div class="seg" id="s5"></div>
+          </div>
+          <span class="livtxt" id="livtxt">—</span>
+        </div>
+        <!-- Live breach indicator -->
+        <div class="breach-live" id="breach-live">
+          <span class="breach-live-dot"></span>
+          <span>FOUND IN <span class="breach-live-count" id="breach-live-count">?</span> BREACHED DATABASES — CHANGE THIS PASSWORD</span>
+        </div>
+        <!-- Saved hint -->
+        <div id="saved-hint">💾 SAVED IN SESSION — <strong>ALT+R</strong> TO RECALL</div>
+        <!-- Buttons -->
+        <div class="brow">
+          <button class="btan" id="abtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Analyze Password
+          </button>
+          <button class="brst" id="rbtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/></svg>
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PAGE 3: RESULTS ── -->
+  <div class="page" id="page3" role="tabpanel">
+    <div class="vcard">
+      <div class="results">
+        <div class="res-header">
+          <div class="p2-title">Scan Results</div>
+          <div class="p2-sub">Full strength breakdown, criteria check, and breach database report.</div>
+        </div>
+        <div class="dvdr"><span class="dl"></span><span class="dlbl">SCORE ANALYSIS</span><span class="dl"></span></div>
+        <!-- Ring -->
+        <div class="rwrap">
+          <div class="ring" id="ring">
+            <div class="dr dr1"></div>
+            <div class="dr dr2"></div>
+            <svg class="rsvg" viewBox="0 0 220 220">
+              <circle class="rtrk" cx="110" cy="110" r="90"/>
+              <circle class="rprog" id="rprog" cx="110" cy="110" r="90"/>
+            </svg>
+            <div class="rinn">
+              <span class="rnum" id="rnum">—</span>
+              <span class="rden">/ 100</span>
+              <span class="rlbl" id="rlbl">WAITING</span>
+            </div>
+          </div>
+          <div class="ticks">
+            <span class="tk" style="--a:0deg"></span><span class="tk" style="--a:30deg"></span>
+            <span class="tk" style="--a:60deg"></span><span class="tk" style="--a:90deg"></span>
+            <span class="tk" style="--a:120deg"></span><span class="tk" style="--a:150deg"></span>
+            <span class="tk" style="--a:180deg"></span><span class="tk" style="--a:210deg"></span>
+            <span class="tk" style="--a:240deg"></span><span class="tk" style="--a:270deg"></span>
+            <span class="tk" style="--a:300deg"></span><span class="tk" style="--a:330deg"></span>
+          </div>
+        </div>
+        <div class="perfect-badge" id="perfect-badge">🏆 PERFECT SCORE — UNBREAKABLE</div>
+
+        <!-- ══ BREACH RESULT SECTION ══ -->
+        <div class="dvdr"><span class="dl"></span><span class="dlbl">BREACH DATABASE CHECK</span><span class="dl"></span></div>
+        <div class="breach-card checking" id="breach-card">
+          <div class="bc-head">
+            <div class="bc-icon-wrap check-ico" id="bc-icon-wrap">
+              <div class="check-spinner" id="bc-spinner"></div>
+            </div>
+            <div class="bc-text">
+              <div class="bc-title check-t" id="bc-title">CHECKING HAVEIBEENPWNED…</div>
+              <div class="bc-desc" id="bc-desc">Securely checking against 15+ billion breached credentials using k-anonymity. Your actual password is never transmitted.</div>
+            </div>
+          </div>
+          <div id="bc-extra"></div>
+        </div>
+
+        <div class="dvdr"><span class="dl"></span><span class="dlbl">CRITERIA BREAKDOWN</span><span class="dl"></span></div>
+        <div class="crgrid">
+          <div class="cri" id="c1"><div class="crl"><span class="cico"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.5"/><polyline class="ckm" points="6,10 9,13 14,7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cname">Min. 12 chars</span></div><span class="cpts">+30</span></div>
+          <div class="cri" id="c2"><div class="crl"><span class="cico"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.5"/><polyline class="ckm" points="6,10 9,13 14,7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cname">Uppercase letters</span></div><span class="cpts">+15</span></div>
+          <div class="cri" id="c3"><div class="crl"><span class="cico"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.5"/><polyline class="ckm" points="6,10 9,13 14,7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cname">Lowercase letters</span></div><span class="cpts">+15</span></div>
+          <div class="cri" id="c4"><div class="crl"><span class="cico"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.5"/><polyline class="ckm" points="6,10 9,13 14,7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cname">Numbers (0–9)</span></div><span class="cpts">+20</span></div>
+          <div class="cri" id="c5"><div class="crl"><span class="cico"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.5"/><polyline class="ckm" points="6,10 9,13 14,7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cname">Special chars</span></div><span class="cpts">+20</span></div>
+        </div>
+
+        <div class="sbox">
+          <div class="shd"><span class="shdi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span><h3 class="stlbl">RECOMMENDATIONS</h3></div>
+          <ul class="slist" id="slist"><li class="sph">Run a scan to see personalized recommendations.</li></ul>
+        </div>
+
+        <div class="action-row">
+          <button class="btn-back" onclick="goTo(2)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Back
+          </button>
+          <button class="btn-reanalyze" onclick="doReset()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/></svg>
+            Scan Another Password
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="ftr">
+    <span>VaultScan &copy; 2025</span><span class="fsep">·</span>
+    <span>Breach data via <strong style="color:var(--tealm)">HaveIBeenPwned</strong> k-anonymity API</span><span class="fsep">·</span>
+    <span>Zero data stored or transmitted</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+/* ═══════════════════════════════════════════════
+   DOM REFS
+═══════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const pwin=$('pwin'),ibox=$('ibox'),eyebtn=$('eyebtn'),eshow=$('eshow'),ehide=$('ehide');
+const cctr=$('cctr'),abtn=$('abtn'),rbtn=$('rbtn'),livtxt=$('livtxt');
+const segs=[1,2,3,4,5].map(i=>$('s'+i));
+const badge=$('badge'),btxt=$('btxt'),ring=$('ring'),rprog=$('rprog'),rnum=$('rnum'),rlbl=$('rlbl');
+const cris=[1,2,3,4,5].map(i=>$('c'+i));
+const slist=$('slist'),progFill=$('prog-fill'),saveToast=$('save-toast');
+const savedHint=$('saved-hint'),perfectBadge=$('perfect-badge');
+const breachCard=$('breach-card'),bcIconWrap=$('bc-icon-wrap');
+const bcTitle=$('bc-title'),bcDesc=$('bc-desc'),bcExtra=$('bc-extra');
+const bcSpinner=$('bc-spinner');
+const breachLive=$('breach-live'),breachLiveCount=$('breach-live-count');
+const html=document.documentElement;
+const RC=565.49;
+
+const SCORES={length:30,upper:15,lower:15,numbers:20,special:20};
+const HINTS={
+  length:'Increase password length to at least 12 characters',
+  upper:'Add at least one uppercase letter (A–Z)',
+  lower:'Add at least one lowercase letter (a–z)',
+  numbers:'Add at least one number (0–9)',
+  special:'Add at least one special character (!@#$%^&*…)'
+};
+
+/* ═══════════════════════════════════════════════
+   PARTICLES
+═══════════════════════════════════════════════ */
+(function(){
+  const layer=$('particle-layer');
+  const mob=window.innerWidth<500;
+  const n=mob?8:20;
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<n;i++){
+    const p=document.createElement('div');
+    const sz=1.5+Math.random()*3;
+    const dur=8+Math.random()*18;
+    const del=Math.random()*-22;
+    const pop=0.18+Math.random()*0.38;
+    p.className='particle';
+    p.style.cssText=`left:${Math.random()*100}%;top:${15+Math.random()*78}%;width:${sz}px;height:${sz}px;--pop:${pop};will-change:transform,opacity;animation:particleDrift ${dur}s ${del}s ease-in-out infinite`;
+    frag.appendChild(p);
+  }
+  layer.appendChild(frag);
+})();
+
+/* ═══════════════════════════════════════════════
+   THEME
+═══════════════════════════════════════════════ */
+let isDark=true;
+function toggleTheme(){
+  isDark=!isDark;
+  html.setAttribute('data-theme',isDark?'dark':'light');
+}
+
+/* ═══════════════════════════════════════════════
+   STRENGTH STATE → background
+═══════════════════════════════════════════════ */
+function setStrength(s){ html.setAttribute('data-strength',s); }
+function setBreachState(s){ html.setAttribute('data-breach',s); } // 'none'|'checking'|'yes'|'no'
+
+/* ═══════════════════════════════════════════════
+   TAB NAV
+═══════════════════════════════════════════════ */
+function goTo(n){
+  [1,2,3].forEach(i=>{
+    $('page'+i).classList.remove('active');
+    const b=$('tab'+i+'-btn');
+    b.classList.remove('active');
+    b.setAttribute('aria-selected','false');
+  });
+  $('page'+n).classList.add('active');
+  const ab=$('tab'+n+'-btn');
+  ab.classList.add('active');ab.setAttribute('aria-selected','true');
+  [1,2,3].forEach(i=>{
+    const b=$('tab'+i+'-btn');
+    if(i<n) b.classList.add('done'); else b.classList.remove('done');
+  });
+  progFill.style.width=(n===1?33.3:n===2?66.6:100)+'%';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ═══════════════════════════════════════════════
+   CORE ANALYSIS
+═══════════════════════════════════════════════ */
+function analyze(pw){
+  const c={
+    length:pw.length>=12,
+    upper:/[A-Z]/.test(pw),
+    lower:/[a-z]/.test(pw),
+    numbers:/[0-9]/.test(pw),
+    special:/[^a-zA-Z0-9]/.test(pw)
+  };
+  const score=Object.keys(c).reduce((s,k)=>s+(c[k]?SCORES[k]:0),0);
+  const strength=score<=40?'WEAK':score<=80?'MEDIUM':'STRONG';
+  const suggestions=Object.keys(c).filter(k=>!c[k]).map(k=>HINTS[k]);
+  return{score,strength,criteria:c,suggestions};
+}
+
+/* ═══════════════════════════════════════════════
+   HAVE I BEEN PWNED — k-anonymity breach check
+   Only the first 5 hex chars of SHA-1 are sent.
+   The suffix list is processed client-side.
+   The actual password NEVER leaves the browser.
+═══════════════════════════════════════════════ */
+async function sha1(str){
+  const buf=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+
+async function checkBreach(pw){
+  try{
+    const hash=await sha1(pw);
+    const prefix=hash.slice(0,5);
+    const suffix=hash.slice(5);
+    const res=await fetch(`https://api.pwnedpasswords.com/range/${prefix}`,{
+      headers:{'Add-Padding':'true'}
+    });
+    if(!res.ok) throw new Error('API error');
+    const text=await res.text();
+    const lines=text.split('\r\n');
+    for(const line of lines){
+      const [s,count]=line.split(':');
+      if(s===suffix) return parseInt(count,10);
+    }
+    return 0;
+  }catch(e){
+    return null; // null = API unavailable
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   LIVE BAR + DEBOUNCED BREACH CHECK
+═══════════════════════════════════════════════ */
+let breachDebounce=null;
+let lastBreachPw='';
+let livePwnCount=null;
+
+function updateBar(pw){
+  if(!pw){
+    segs.forEach(s=>{s.className='seg';s.style.transitionDelay='0ms'});
+    livtxt.className='livtxt';livtxt.textContent='—';
+    setStrength('idle');
+    breachLive.classList.remove('show');
+    livePwnCount=null;
+    return;
+  }
+  const{score,strength}=analyze(pw);
+  const lvl=score<=40?1:score<=80?2:3;
+  const cls=['','aw','am','as'][lvl];
+  const cnt=lvl===1?Math.min(2,Math.max(1,Math.ceil(pw.length/4))):lvl===2?3:5;
+  segs.forEach((s,i)=>{
+    s.className='seg';
+    if(i<cnt){s.classList.add(cls);s.style.transitionDelay=i*40+'ms'}
+    else s.style.transitionDelay='0ms';
+  });
+  livtxt.className='livtxt '+['','lw','lm','ls'][lvl];
+  livtxt.textContent=['','WEAK','MEDIUM','STRONG'][lvl];
+  setStrength(strength.toLowerCase());
+  // Debounced live breach check (fires 900ms after typing stops)
+  clearTimeout(breachDebounce);
+  breachDebounce=setTimeout(async()=>{
+    if(pw===lastBreachPw) return;
+    lastBreachPw=pw;
+    const count=await checkBreach(pw);
+    livePwnCount=count;
+    if(count===null||count===undefined) return;
+    if(count>0){
+      breachLiveCount.textContent=count.toLocaleString();
+      breachLive.classList.add('show');
+      setBreachState('yes');
+    } else {
+      breachLive.classList.remove('show');
+      setBreachState('no');
+    }
+  },900);
+}
+
+/* ═══════════════════════════════════════════════
+   BADGE
+═══════════════════════════════════════════════ */
+function setBadge(state){
+  const cls={ready:'',scanning:'sc',weak:'bw',medium:'bm',strong:'bs',breach:'br'};
+  badge.className='badge'+(cls[state]?' '+cls[state]:'');
+  btxt.textContent={ready:'READY',scanning:'SCANNING…',weak:'WEAK',medium:'MEDIUM',strong:'SECURE',breach:'BREACHED'}[state]||'READY';
+}
+
+/* ═══════════════════════════════════════════════
+   SCORE RING
+═══════════════════════════════════════════════ */
+function animateRing(score,strength){
+  const offset=RC-(score/100)*RC;
+  ring.className='ring '+(strength==='WEAK'?'sw':strength==='MEDIUM'?'sm':'ss');
+  requestAnimationFrame(()=>{rprog.style.strokeDashoffset=offset});
+  const t0=performance.now(),dur=720;
+  (function tick(now){
+    const p=Math.min((now-t0)/dur,1);
+    const e=1-Math.pow(1-p,3);
+    rnum.textContent=Math.round(e*score);
+    if(p<1) requestAnimationFrame(tick);
+    else rnum.textContent=score;
+  })(t0);
+  rlbl.textContent=strength;
+}
+
+/* ═══════════════════════════════════════════════
+   CRITERIA
+═══════════════════════════════════════════════ */
+function renderCriteria(c){
+  const vals=[c.length,c.upper,c.lower,c.numbers,c.special];
+  cris.forEach((el,i)=>{
+    el.classList.remove('pass','fail','pin');
+    void el.offsetWidth;
+    el.style.animationDelay=i*65+'ms';
+    el.classList.add(vals[i]?'pass':'fail','pin');
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   SUGGESTIONS
+═══════════════════════════════════════════════ */
+function renderSugg(suggestions){
+  slist.innerHTML='';
+  if(!suggestions.length){
+    const li=document.createElement('li');
+    li.className='sok';li.textContent='Excellent! Your password meets all security criteria.';
+    slist.appendChild(li);return;
+  }
+  suggestions.forEach((txt,i)=>{
+    const li=document.createElement('li');
+    li.className='si';li.style.animationDelay=i*55+'ms';li.textContent=txt;
+    slist.appendChild(li);
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   BREACH CARD RENDER
+═══════════════════════════════════════════════ */
+function renderBreachCard(count){
+  bcExtra.innerHTML='';
+  if(count===null){
+    // API unavailable
+    breachCard.className='breach-card checking';
+    bcIconWrap.className='bc-icon-wrap check-ico';
+    bcIconWrap.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    bcTitle.className='bc-title check-t';bcTitle.textContent='BREACH CHECK UNAVAILABLE';
+    bcDesc.textContent='Could not reach the HaveIBeenPwned API. Check your connection or try again. No data was transmitted.';
+    setBreachState('none');
+    return;
+  }
+  if(count===0){
+    // SAFE
+    breachCard.className='breach-card safe';
+    bcIconWrap.className='bc-icon-wrap safe-ico';
+    bcIconWrap.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>';
+    bcTitle.className='bc-title safe-t';bcTitle.textContent='NOT FOUND IN ANY BREACH';
+    bcDesc.textContent='This password does not appear in any known breach database. Combined with a strong score, this is an excellent password.';
+    setBreachState('no');
+  } else {
+    // COMPROMISED
+    breachCard.className='breach-card compromised';
+    bcIconWrap.className='bc-icon-wrap danger-ico';
+    bcIconWrap.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    bcTitle.className='bc-title danger-t';bcTitle.textContent='⚠ PASSWORD FOUND IN DATA BREACHES';
+    bcDesc.textContent=`This exact password has been exposed ${count.toLocaleString()} time${count!==1?'s':''} across known data breaches. Attackers actively use these lists for credential stuffing attacks.`;
+    // Pill
+    const pill=document.createElement('div');
+    pill.className='breach-count-pill';
+    pill.innerHTML=`<span class="bcp-num">${count.toLocaleString()}</span> KNOWN EXPOSURES IN BREACH DATABASES`;
+    bcExtra.appendChild(pill);
+    // Tips
+    const tips=document.createElement('div');
+    tips.className='breach-tips';
+    const tipData=[
+      {color:'red',text:'Stop using this password immediately on all accounts'},
+      {color:'red',text:'Attackers use these lists in automated credential stuffing attacks'},
+      {color:'green',text:'Generate a new unique password with a password manager'},
+      {color:'green',text:'Enable two-factor authentication on all important accounts'}
+    ];
+    tipData.forEach((t,i)=>{
+      const d=document.createElement('div');
+      d.className='btip';d.style.animationDelay=i*70+'ms';
+      d.innerHTML=`<span class="btip-dot ${t.color}"></span>${t.text}`;
+      tips.appendChild(d);
+    });
+    bcExtra.appendChild(tips);
+    setBreachState('yes');
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   CONFETTI
+═══════════════════════════════════════════════ */
+const confCanvas=$('confetti-canvas');
+const confCtx=confCanvas.getContext('2d');
+let confParts=[],confId=null;
+function launchConfetti(){
+  confCanvas.width=window.innerWidth;confCanvas.height=window.innerHeight;
+  confCanvas.classList.add('active');confParts=[];
+  const COLS=['#00f5d4','#ffd166','#ff6b9d','#c77dff','#4cc9f0','#f77f00','#06d6a0','#ef233c'];
+  for(let i=0;i<160;i++) confParts.push({x:Math.random()*confCanvas.width,y:-10-Math.random()*180,w:8+Math.random()*10,h:6+Math.random()*6,col:COLS[Math.floor(Math.random()*COLS.length)],rot:Math.random()*Math.PI*2,rs:(Math.random()-.5)*.18,vx:(Math.random()-.5)*4.5,vy:2.5+Math.random()*4.5,g:.06+Math.random()*.04,op:1,fade:.004+Math.random()*.004,shape:Math.random()>.5?'r':'c'});
+  if(confId) cancelAnimationFrame(confId);
+  drawConf();
+  setTimeout(()=>{confCanvas.classList.remove('active');confParts=[];if(confId) cancelAnimationFrame(confId)},4500);
+}
+function drawConf(){
+  confCtx.clearRect(0,0,confCanvas.width,confCanvas.height);
+  let alive=false;
+  confParts.forEach(p=>{
+    if(p.op<=0) return;alive=true;
+    p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.rot+=p.rs;
+    if(p.y>confCanvas.height+30) p.op=0;
+    else p.op=Math.max(0,p.op-p.fade);
+    confCtx.save();confCtx.globalAlpha=p.op;confCtx.translate(p.x,p.y);confCtx.rotate(p.rot);confCtx.fillStyle=p.col;
+    if(p.shape==='c'){confCtx.beginPath();confCtx.arc(0,0,p.w/2,0,Math.PI*2);confCtx.fill()}
+    else confCtx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+    confCtx.restore();
+  });
+  if(alive) confId=requestAnimationFrame(drawConf);
+}
+
+/* ═══════════════════════════════════════════════
+   FULL RENDER (results page)
+═══════════════════════════════════════════════ */
+async function renderAll(pw, result){
+  animateRing(result.score,result.strength);
+  renderCriteria(result.criteria);
+  renderSugg(result.suggestions);
+
+  // Determine badge — breach takes priority if applicable
+  if(result.score===100) perfectBadge.classList.add('show');
+  else perfectBadge.classList.remove('show');
+
+  // Start breach card in checking state
+  breachCard.className='breach-card checking';
+  bcIconWrap.className='bc-icon-wrap check-ico';
+  bcIconWrap.innerHTML='<div class="check-spinner"></div>';
+  bcTitle.className='bc-title check-t';bcTitle.textContent='CHECKING HAVEIBEENPWNED…';
+  bcDesc.textContent='Securely checking against 15+ billion breached credentials using k-anonymity. Your actual password is never transmitted.';
+  bcExtra.innerHTML='';
+  setBreachState('checking');
+
+  // Use cached live result if pw matches and we already have it
+  let count;
+  if(lastBreachPw===pw && livePwnCount!==null){
+    count=livePwnCount;
+  } else {
+    count=await checkBreach(pw);
+    livePwnCount=count;lastBreachPw=pw;
+  }
+  renderBreachCard(count);
+
+  // Set badge
+  if(count!==null && count>0){
+    setBadge('breach');
+  } else {
+    setBadge(result.strength.toLowerCase());
+  }
+
+  if(result.score===100 && (count===0||count===null)){
+    setTimeout(launchConfetti,650);
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════ */
+function doReset(){
+  pwin.value='';pwin.type='password';
+  eshow.style.display='';ehide.style.display='none';
+  cctr.textContent='0 chars';
+  segs.forEach(s=>{s.className='seg';s.style.transitionDelay='0ms'});
+  livtxt.className='livtxt';livtxt.textContent='—';
+  ring.className='ring';rprog.style.strokeDashoffset=RC;
+  rnum.textContent='—';rlbl.textContent='WAITING';
+  cris.forEach(el=>el.classList.remove('pass','fail','pin'));
+  slist.innerHTML='<li class="sph">Run a scan to see personalized recommendations.</li>';
+  perfectBadge.classList.remove('show');
+  breachLive.classList.remove('show');
+  breachCard.className='breach-card checking';
+  bcIconWrap.className='bc-icon-wrap check-ico';
+  bcIconWrap.innerHTML='<div class="check-spinner"></div>';
+  bcTitle.className='bc-title check-t';bcTitle.textContent='CHECKING HAVEIBEENPWNED…';
+  bcDesc.textContent='Securely checking against 15+ billion breached credentials using k-anonymity. Your actual password is never transmitted.';
+  bcExtra.innerHTML='';
+  setBadge('ready');setStrength('idle');setBreachState('none');
+  livePwnCount=null;lastBreachPw='';
+  goTo(2);setTimeout(()=>pwin.focus(),300);
+}
+
+/* ═══════════════════════════════════════════════
+   SESSION SAVE / RECALL
+═══════════════════════════════════════════════ */
+let sessionPw=null;
+function savePassword(){
+  const pw=pwin.value;
+  if(!pw){ibox.classList.add('shake');ibox.addEventListener('animationend',()=>ibox.classList.remove('shake'),{once:true});return}
+  sessionPw=pw;savedHint.style.display='block';showToast('✓ PASSWORD SAVED TO SESSION');
+}
+function recallPassword(){
+  if(!sessionPw){showToast('⚠ NO SAVED PASSWORD IN THIS SESSION');return}
+  goTo(2);
+  setTimeout(()=>{
+    pwin.value=sessionPw;pwin.type='password';
+    eshow.style.display='';ehide.style.display='none';
+    cctr.textContent=sessionPw.length+' char'+(sessionPw.length!==1?'s':'');
+    updateBar(sessionPw);pwin.focus();
+    showToast('✓ PASSWORD RECALLED');
+  },150);
+}
+function showToast(msg){
+  saveToast.textContent=msg;saveToast.classList.add('show');
+  setTimeout(()=>saveToast.classList.remove('show'),2600);
+}
+
+/* ═══════════════════════════════════════════════
+   EVENTS
+═══════════════════════════════════════════════ */
+pwin.addEventListener('focus',()=>document.body.classList.add('input-focused'));
+pwin.addEventListener('blur',()=>document.body.classList.remove('input-focused'));
+pwin.addEventListener('input',()=>{
+  const v=pwin.value;
+  cctr.textContent=v.length+' char'+(v.length!==1?'s':'');
+  updateBar(v);
+});
+eyebtn.addEventListener('click',()=>{
+  const s=pwin.type==='password';
+  pwin.type=s?'text':'password';
+  eshow.style.display=s?'none':'';ehide.style.display=s?'':'none';pwin.focus();
+});
+abtn.addEventListener('click',async()=>{
+  const pw=pwin.value;
+  if(!pw.trim()){ibox.classList.add('shake');ibox.addEventListener('animationend',()=>ibox.classList.remove('shake'),{once:true});pwin.focus();return}
+  setBadge('scanning');abtn.disabled=true;
+  abtn.innerHTML=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:spin .65s linear infinite"><path d="M12 2a10 10 0 0 1 10 10" opacity=".35"/><path d="M12 2a10 10 0 0 1 10 10"/></svg> Scanning…`;
+  // Brief pause for UX
+  await new Promise(r=>setTimeout(r,400));
+  const result=analyze(pw);
+  goTo(3);
+  await renderAll(pw,result);
+  abtn.disabled=false;
+  abtn.innerHTML=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Analyze Password`;
+});
+rbtn.addEventListener('click',doReset);
+pwin.addEventListener('keydown',e=>{if(e.key==='Enter') abtn.click()});
+document.addEventListener('keydown',e=>{
+  if(!e.altKey) return;
+  switch(e.key.toLowerCase()){
+    case 's':e.preventDefault();savePassword();break;
+    case 'r':e.preventDefault();recallPassword();break;
+    case 't':e.preventDefault();toggleTheme();break;
+    case 'x':e.preventDefault();doReset();break;
+    case '1':e.preventDefault();goTo(1);break;
+    case '2':e.preventDefault();goTo(2);break;
+    case '3':e.preventDefault();goTo(3);break;
+  }
+});
+window.addEventListener('resize',()=>{confCanvas.width=window.innerWidth;confCanvas.height=window.innerHeight});
+rprog.style.strokeDashoffset=RC;
+</script>
+</body>
+</html>
